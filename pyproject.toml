@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shkrob-talk"
+version = "0.1.0"
+description = "Local speech-to-text dictation tool with overlay"
+requires-python = ">=3.10"
+dependencies = [
+    "sherpa-onnx>=1.10",
+    "sounddevice>=0.4",
+    "PySide6>=6.5",
+    "click>=8.0",
+    "numpy>=1.23",
+    "soundfile>=0.11",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+shkrob-talk = "shkrob_talk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
