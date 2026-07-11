@@ -107,6 +107,17 @@ def toggle():
 
 
 @main.command()
+def cancel():
+    """Cancel recording without transcribing."""
+    config = load_config()
+    resp = send_command(config.socket_path, "cancel")
+    if "error" in resp:
+        click.echo(f"Error: {resp['error']}", err=True)
+        sys.exit(1)
+    click.echo(resp.get("status", "ok"))
+
+
+@main.command()
 def stop():
     """Stop the daemon."""
     config = load_config()

@@ -43,6 +43,7 @@ class Daemon:
 
         self._stt_lock = threading.Lock()
         self._stop_event = threading.Event()
+        self._cancelled = threading.Event()
 
     def run(self):
         """Main entry point — blocks until stopped."""
@@ -66,6 +67,7 @@ class Daemon:
 
         if self._config.overlay.enabled:
             self._overlay = create_overlay(self._config.config_file)
+            self._overlay.set_cancel_callback(self._cancel_recording)
 
         self._ipc = IPCServer(self._config.socket_path, self._handle_command)
         self._ipc.start()
@@ -123,6 +125,8 @@ class Daemon:
 
         if cmd == "toggle":
             return self._cmd_toggle()
+        elif cmd == "cancel":
+            return self._cmd_cancel()
         elif cmd == "stop":
             self._request_quit()
             return {"status": "stopping"}
@@ -153,10 +157,29 @@ class Daemon:
         else:
             return {"status": self._state.value, "message": "busy transcribing"}
 
+    def _cmd_cancel(self) -> dict:
+        if self._state in (DaemonState.RECORDING, DaemonState.TRANSCRIBING):
+            self._cancel_recording()
+            return {"status": "cancelled"}
+        return {"status": self._state.value}
+
+    def _cancel_recording(self):
+        log.info("Recording cancelled")
+        self._cancelled.set()
+        if self._audio:
+            self._audio.stop()
+        if self._overlay:
+            self._overlay.set_state(OverlayState.HIDDEN)
+        self._accumulated_text.clear()
+        if self._stt:
+            self._stt.reset()
+        self._state = DaemonState.IDLE
+
     def _start_recording(self):
         self._state = DaemonState.RECORDING
         self._accumulated_text.clear()
         self._silence_start = None
+        self._cancelled.clear()
 
         if self._stt:
             self._stt.reset()
@@ -182,10 +205,16 @@ class Daemon:
 
     def _transcribe_and_deliver(self):
         """Runs in a background thread so the overlay keeps animating."""
+        if self._cancelled.is_set():
+            return
+
         if self._stt:
             with self._stt_lock:
                 results = self._stt.flush()
                 self._accumulated_text.extend(results)
+
+        if self._cancelled.is_set():
+            return
 
         full_text = " ".join(self._accumulated_text)
         if full_text.strip():

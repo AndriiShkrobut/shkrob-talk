@@ -77,7 +77,7 @@ class OverlayConfig:
     size: str = "normal"
     opacity: float = 0.9
     background_color: str = "#000000"
-    bar_color: str = "#ffffff"
+    color: str = "#ffffff"
 
 
 @dataclass
@@ -106,7 +106,7 @@ _COMMENTS: dict[str, str] = {
     "overlay.position": '"top" or "bottom"',
     "overlay.size": '"small" or "normal"',
     "overlay.background_color": "hex color",
-    "overlay.bar_color": "hex color",
+    "overlay.color": "hex color",
 }
 
 
