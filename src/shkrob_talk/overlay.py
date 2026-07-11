@@ -261,12 +261,11 @@ def create_overlay(config_file_path):
 
             for i in range(NUM_BARS):
                 rms = levels[i] if i < len(levels) else 0.0
-                wave = math.sin(self._phase + i * 0.9)
-                wave_abs = abs(wave)
+                wave = abs(math.sin(self._phase + i * 0.9))
 
-                idle_h = BAR_MIN_HEIGHT + 4.0 * (0.3 + 0.7 * wave_abs)
-                speech_h = rms * max_bar_h * (0.5 + 0.5 * wave_abs)
-                height = min(max(idle_h, idle_h + speech_h), max_bar_h)
+                idle_h = BAR_MIN_HEIGHT + 0.8 * wave
+                speech_h = rms * max_bar_h * (0.5 + 0.5 * wave)
+                height = min(idle_h + speech_h, max_bar_h)
 
                 x = start_x + i * (L["bar_w"] + L["bar_gap"])
                 y = center_y - height / 2
