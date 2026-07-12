@@ -1,6 +1,6 @@
 # shkrob-talk
 
-Local speech-to-text dictation tool for Linux and macOS. Runs entirely offline using [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with Whisper and Moonshine models. Features a floating overlay with animated waveform visualization, automatic clipboard paste, and both toggle and push-to-talk modes.
+Local speech-to-text dictation tool for Linux and macOS. Runs entirely offline using [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with Whisper, Moonshine, and Parakeet models. Features a floating overlay with animated waveform visualization and automatic clipboard paste.
 
 ## Requirements
 
@@ -19,7 +19,21 @@ sudo apt install xclip xdotool libportaudio2
 **Ubuntu/Debian (Wayland/GNOME):**
 
 ```bash
-sudo apt install wl-clipboard wtype libportaudio2
+sudo apt install wl-clipboard ydotool libportaudio2
+```
+
+`ydotool` requires access to `/dev/uinput`. Add a udev rule and add your user to the `input` group:
+
+```bash
+# Create udev rule for uinput
+echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
+
+# Add your user to the input group
+sudo usermod -aG input "$USER"
+
+# Reload udev rules and log out/in for group change to take effect
+sudo udevadm control --reload-rules
+sudo udevadm trigger
 ```
 
 **macOS:**
@@ -28,7 +42,7 @@ sudo apt install wl-clipboard wtype libportaudio2
 brew install portaudio
 ```
 
-`pbcopy` and `osascript` are built-in on macOS — no additional clipboard tools needed.
+`pbcopy` and `osascript` are built-in on macOS -- no additional clipboard tools needed.
 
 ## Installation
 
@@ -71,13 +85,13 @@ shkrob-talk setup --force
 
 ## Quick start
 
-**Terminal 1** — start the daemon:
+**Terminal 1** -- start the daemon:
 
 ```bash
 shkrob-talk start
 ```
 
-**Terminal 2** — toggle recording:
+**Terminal 2** -- toggle recording:
 
 ```bash
 shkrob-talk toggle    # start recording (overlay appears)
@@ -110,7 +124,7 @@ gsettings set "$SCHEMA:$PATH_KEY" command "python -m shkrob_talk toggle"
 gsettings set "$SCHEMA:$PATH_KEY" binding "<Shift>space"
 ```
 
-Replace `python -m shkrob_talk` with the full path to the `shkrob-talk` script if needed (find it with `pip show -f shkrob-talk | grep bin/`).
+Replace `python -m shkrob_talk` with the full path to your `python` binary if you are using asdf, pyenv, or a similar version manager (e.g., `~/.asdf/shims/python -m shkrob_talk`).
 
 **To unbind:**
 
@@ -135,14 +149,13 @@ System Settings > Shortcuts > Custom Shortcuts. Add a new command shortcut point
 | `shkrob-talk start` | Start the daemon in the foreground |
 | `shkrob-talk start -d` | Start the daemon in the background (daemonize) |
 | `shkrob-talk toggle` | Toggle recording on/off. Auto-starts daemon if needed |
-| `shkrob-talk record` | Start recording (for push-to-talk key-down binding) |
-| `shkrob-talk finish` | Stop recording + transcribe + paste (for push-to-talk key-up) |
+| `shkrob-talk cancel` | Cancel recording without transcribing |
 | `shkrob-talk stop` | Stop the daemon |
-| `shkrob-talk status` | Show daemon state (idle/recording/transcribing), mode, model |
+| `shkrob-talk status` | Show daemon state (idle/recording/transcribing) and model |
 | `shkrob-talk setup` | Download models and check system dependencies |
 | `shkrob-talk setup --force` | Re-download models even if already present |
 | `shkrob-talk config` | Print current config file contents |
-| `shkrob-talk config set <key> <value>` | Set a config value (e.g., `behavior.mode push-to-talk`) |
+| `shkrob-talk config set <key> <value>` | Set a config value (e.g., `behavior.auto_paste false`) |
 | `shkrob-talk config edit` | Open config file in `$EDITOR` |
 
 All commands accept `-v` / `--verbose` before the subcommand for debug logging:
@@ -158,9 +171,9 @@ Config file location:
 - **Linux:** `~/.config/shkrob-talk/config.toml`
 - **macOS:** `~/Library/Application Support/shkrob-talk/config.toml`
 
-Created automatically by `shkrob-talk setup`. All values have defaults — the config file is optional.
+Created automatically by `shkrob-talk setup`. All values have defaults -- the config file is optional.
 
-### `[model]` — Speech recognition model
+### `[model]` -- Speech recognition model
 
 | Key | Type | Default | Description |
 |---|---|---|---|
@@ -168,49 +181,50 @@ Created automatically by `shkrob-talk setup`. All values have defaults — the c
 | `language` | string | `"auto"` | Language for transcription. `"auto"` = auto-detect (Whisper multilingual only). `"en"` = English. `"uk"` = Ukrainian. Other Whisper language codes also accepted |
 | `path` | string | *(none)* | Override path to a custom model directory. Bypasses the built-in model registry |
 
-### `[audio]` — Microphone input
+### `[audio]` -- Microphone input
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `device` | string | `"default"` | Audio input device. `"default"` uses the system default microphone. Set to a device name or index to use a specific microphone (list devices with `python -c "import sounddevice; print(sounddevice.query_devices())"`) |
 | `sample_rate` | integer | `16000` | Audio sample rate in Hz. All models expect 16000 Hz. Only change if your microphone doesn't support 16 kHz (sounddevice will resample automatically) |
 
-### `[vad]` — Voice Activity Detection
+### `[vad]` -- Voice Activity Detection
 
 Controls how the Silero VAD model detects speech boundaries in the audio stream.
 
 | Key | Type | Default | Range | Description |
 |---|---|---|---|---|
-| `threshold` | float | `0.5` | 0.0–1.0 | Speech detection sensitivity. Lower = more sensitive (catches quieter speech but may trigger on noise). Higher = less sensitive (requires louder speech) |
+| `threshold` | float | `0.5` | 0.0--1.0 | Speech detection sensitivity. Lower = more sensitive (catches quieter speech but may trigger on noise). Higher = less sensitive (requires louder speech) |
 | `min_silence_duration` | float | `0.5` | seconds | Minimum silence duration to end a speech segment. Shorter = faster response but may split mid-sentence pauses. Longer = more tolerant of pauses |
 | `min_speech_duration` | float | `0.25` | seconds | Minimum speech duration to count as a valid segment. Filters out short clicks and noise bursts |
 | `max_speech_duration` | float | `30` | seconds | Maximum speech segment length before forced split. Prevents memory buildup on very long utterances |
 
-### `[behavior]` — Recording and paste behavior
+### `[behavior]` -- Recording and paste behavior
 
 | Key | Type | Default | Options | Description |
 |---|---|---|---|---|
-| `mode` | string | `"toggle"` | `"toggle"`, `"push-to-talk"` | Recording mode. **toggle**: first press starts recording, second press stops. **push-to-talk**: `record` starts, `finish` stops (or use `toggle` as press-to-start/press-to-stop) |
 | `auto_paste` | boolean | `true` | | Automatically paste transcribed text into the focused application after transcription. When `false`, text is copied to clipboard only |
-| `auto_stop` | boolean | `true` | | Automatically stop recording after prolonged silence (toggle mode only). Has no effect in push-to-talk mode |
-| `auto_stop_silence` | float | `3.0` | seconds | Duration of continuous silence before auto-stop triggers. Only applies when `auto_stop = true` and `mode = "toggle"` |
+| `auto_stop` | boolean | `true` | | Automatically stop recording after prolonged silence |
+| `auto_stop_silence` | float | `5.0` | seconds | Duration of continuous silence before auto-stop triggers. Only applies when `auto_stop = true` |
 
-### `[overlay]` — Visual overlay widget
+### `[overlay]` -- Visual overlay widget
 
 | Key | Type | Default | Options | Description |
 |---|---|---|---|---|
 | `enabled` | boolean | `true` | | Show the floating pill overlay during recording/transcription. Set to `false` for a fully headless experience (audio feedback still works) |
-| `position` | string | `"bottom-center"` | `"bottom-center"`, `"top-center"` | Screen position of the overlay pill |
-| `size` | string | `"normal"` | `"normal"`, `"small"` | Overlay size. Normal = 160x44 px. Small = 120x36 px |
-| `opacity` | float | `0.9` | 0.0–1.0 | Background opacity of the pill. 1.0 = fully opaque, 0.0 = fully transparent |
+| `position` | string | `"top"` | `"top"`, `"bottom"` | Screen position of the overlay pill |
+| `size` | string | `"normal"` | `"normal"`, `"small"` | Overlay size. Pill width adjusts dynamically to fit bars and cancel button |
+| `opacity` | float | `0.9` | 0.0--1.0 | Background opacity of the pill. 1.0 = fully opaque, 0.0 = fully transparent |
+| `background_color` | string | `"#000000"` | | Hex color for the pill background |
+| `color` | string | `"#ffffff"` | | Hex color for bars, dots, and cancel button |
 
-### `[sounds]` — Audio feedback
+### `[sounds]` -- Audio feedback
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | boolean | `true` | Play beep sounds on recording start/stop |
-| `start` | string | `"default"` | Path to a WAV file for the recording-start sound. `"default"` uses the bundled ascending beep |
-| `stop` | string | `"default"` | Path to a WAV file for the recording-stop sound. `"default"` uses the bundled descending beep |
+| `start` | string | `"default"` | Path to an audio file (WAV, OGG, MP3, FLAC, and more) for the recording-start sound. Playback is capped at 500ms. `"default"` uses the bundled ascending beep |
+| `stop` | string | `"default"` | Path to an audio file (WAV, OGG, MP3, FLAC, and more) for the recording-stop sound. Playback is capped at 500ms. `"default"` uses the bundled descending beep |
 
 ### Example config
 
@@ -230,16 +244,16 @@ min_speech_duration = 0.25
 max_speech_duration = 30
 
 [behavior]
-mode = "toggle"
 auto_paste = true
 auto_stop = true
-auto_stop_silence = 3.0
+auto_stop_silence = 5.0
 
 [overlay]
 enabled = true
-position = "bottom-center"
-size = "normal"
+position = "top"
 opacity = 0.9
+background_color = "#000000"
+color = "#ffffff"
 
 [sounds]
 enabled = true
@@ -257,6 +271,7 @@ All models are downloaded from [sherpa-onnx releases](https://github.com/k2-fsa/
 | `whisper-base` | 198 MB | Multilingual | ~0.4s | Good (5.2% WER) | Faster alternative with decent accuracy |
 | `whisper-tiny` | 111 MB | Multilingual | ~0.2s | Fair (7.7% WER) | Fastest Whisper, lower accuracy |
 | `whisper-small-en` | 606 MB | English only | ~1s | High (3.4% WER) | English only, slightly faster than multilingual |
+| `parakeet-tdt-v3` | 465 MB | Multilingual | ~0.6s | High (6.05% WER) | Fast with good accuracy, supports EN+UK |
 | `moonshine-base-en` | 239 MB | English only | ~0.1s | Good (~7% WER) | Near-instant transcription, English only |
 | `moonshine-base-uk` | 106 MB | Ukrainian only | ~0.1s | Good | Near-instant transcription, Ukrainian only |
 | `moonshine-base` | *(alias)* | | | | Alias for `moonshine-base-en` |
@@ -278,12 +293,12 @@ shkrob-talk config set model.language en
 ## How it works
 
 1. The **daemon** starts a Qt event loop (for the overlay) and opens a Unix socket for IPC
-2. On **toggle/record**, the audio capture starts (via sounddevice/PortAudio)
+2. On **toggle**, the audio capture starts (via sounddevice/PortAudio)
 3. Audio samples are fed through **Silero VAD** to detect speech segments
-4. Each completed speech segment is transcribed by the **Whisper/Moonshine** model (via sherpa-onnx)
-5. On **toggle/finish**, any remaining audio is flushed through VAD and transcribed
-6. The full transcription is copied to the **clipboard** and auto-pasted into the focused app
-7. The **overlay pill** shows animated waveform bars during recording and pulsing dots during transcription
+4. Each completed speech segment is transcribed by the **Whisper/Moonshine/Parakeet** model (via sherpa-onnx)
+5. On **toggle**, any remaining audio is flushed through VAD and transcribed
+6. Text is delivered via `ydotool type` (short text) or clipboard paste (long text), and copied to Qt clipboard as backup
+7. The **overlay pill** shows a scrolling real-time waveform during recording, pulsing dots during transcription, and a clickable cancel button
 
 ## Data locations
 
@@ -312,8 +327,21 @@ The overlay uses XWayland on GNOME Wayland (sets `QT_QPA_PLATFORM=xcb` automatic
 
 Check that the paste tool is installed:
 - X11: `xdotool` (`sudo apt install xdotool`)
-- Wayland: `wtype` (`sudo apt install wtype`) or `ydotool`
+- Wayland: `ydotool` (`sudo apt install ydotool`). See [System dependencies](#system-dependencies) for setup
 - macOS: works out of the box via `osascript`
+
+On GNOME Wayland, `wtype` does not work (the compositor doesn't support the virtual keyboard protocol). Use `ydotool` instead.
+
+To set up `ydotool`:
+
+```bash
+sudo apt install ydotool
+sudo usermod -aG input "$USER"
+echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+# Log out and back in for group changes to take effect
+```
 
 You can disable auto-paste and paste manually with Ctrl+V:
 
@@ -362,7 +390,7 @@ shkrob-talk config set vad.min_silence_duration 1.0
 
 ### Auto-stop triggers too early / too late
 
-Adjust the silence threshold for auto-stop (toggle mode only):
+Adjust the silence threshold for auto-stop:
 
 ```bash
 shkrob-talk config set behavior.auto_stop_silence 5.0
