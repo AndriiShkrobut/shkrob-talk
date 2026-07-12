@@ -4,12 +4,16 @@ import os
 import threading
 from enum import Enum
 
+from shkrob_talk.audio import RMS_HISTORY as NUM_BARS
+
 log = logging.getLogger(__name__)
 
 # Bar layout
-NUM_BARS = 12
-ANIMATION_FPS = 30
+ANIMATION_FPS = 60
+BAR_WIDTH = 2
+BAR_GAP = 2
 BAR_MIN_HEIGHT = 3
+IDLE_WAVE_AMPLITUDE = 0.8
 PILL_PADDING = 3
 
 # Pill sizes
@@ -53,9 +57,7 @@ def _compute_layout(config):
     is_small = config.overlay.size == "small"
     pill_h = PILL_HEIGHT_SMALL if is_small else PILL_HEIGHT_NORMAL
 
-    bar_w = 2
-    bar_gap = 2
-    total_bars_w = NUM_BARS * bar_w + (NUM_BARS - 1) * bar_gap
+    total_bars_w = NUM_BARS * BAR_WIDTH + (NUM_BARS - 1) * BAR_GAP
     bars_section_w = total_bars_w + pill_h
 
     cancel_btn_r = pill_h * 0.3
@@ -67,8 +69,8 @@ def _compute_layout(config):
         "pill_w": pill_w,
         "pill_h": pill_h,
         "bars_section_w": bars_section_w,
-        "bar_w": bar_w,
-        "bar_gap": bar_gap,
+        "bar_w": BAR_WIDTH,
+        "bar_gap": BAR_GAP,
         "margin_edge": pill_h * 1.5,
         "dot_r": DOT_RADIUS_SMALL if is_small else DOT_RADIUS_NORMAL,
         "dot_gap": DOT_GAP_SMALL if is_small else DOT_GAP_NORMAL,
@@ -161,9 +163,8 @@ def create_overlay(config_file_path):
 
         def update_rms(self, levels: list[float]):
             with self._lock:
-                self._rms_levels = levels[:NUM_BARS]
-                while len(self._rms_levels) < NUM_BARS:
-                    self._rms_levels.append(0.0)
+                padded = levels[:NUM_BARS] + [0.0] * max(0, NUM_BARS - len(levels))
+                self._rms_levels = padded
 
         # -- Mouse events --
 
@@ -190,7 +191,7 @@ def create_overlay(config_file_path):
         # -- Main loop --
 
         def _tick(self):
-            """Runs on the Qt main thread at 30fps."""
+            """Runs on the Qt main thread every frame."""
             with self._lock:
                 desired = self._desired_state
 
@@ -208,10 +209,10 @@ def create_overlay(config_file_path):
                     self.raise_()
 
             if self._current_state != OverlayState.HIDDEN:
-                self._phase += 0.35
-                self._pulse_phase += 0.20
+                self._phase += 0.175
+                self._pulse_phase += 0.10
                 target = CANCEL_HOVER_SCALE if self._cancel_hovered else 1.0
-                self._cancel_scale += (target - self._cancel_scale) * 0.3
+                self._cancel_scale += (target - self._cancel_scale) * 0.15
                 self.update()
 
         # -- Painting --
@@ -261,11 +262,8 @@ def create_overlay(config_file_path):
 
             for i in range(NUM_BARS):
                 rms = levels[i] if i < len(levels) else 0.0
-                wave = abs(math.sin(self._phase + i * 0.9))
-
-                idle_h = BAR_MIN_HEIGHT + 0.8 * wave
-                speech_h = rms * max_bar_h * (0.5 + 0.5 * wave)
-                height = min(idle_h + speech_h, max_bar_h)
+                idle_wave = IDLE_WAVE_AMPLITUDE * abs(math.sin(self._phase + i * 0.9))
+                height = min(BAR_MIN_HEIGHT + idle_wave + rms * max_bar_h, max_bar_h)
 
                 x = start_x + i * (L["bar_w"] + L["bar_gap"])
                 y = center_y - height / 2
