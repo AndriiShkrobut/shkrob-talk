@@ -61,6 +61,12 @@ def start(ctx, daemonize):
         sys.exit(1)
 
     if daemonize:
+        # macOS: use subprocess.Popen instead of fork to avoid
+        # Objective-C runtime crash when Apple frameworks are loaded.
+        if sys.platform == "darwin":
+            _start_daemon_background(config)
+            click.echo("Daemon started")
+            return
         pid = os.fork()
         if pid > 0:
             click.echo(f"Daemon started (PID {pid})")

@@ -1,6 +1,7 @@
 import logging
 import math
 import os
+import sys
 import threading
 from enum import Enum
 
@@ -106,12 +107,24 @@ def create_overlay(config_file_path):
             self._cancel_hovered = False
             self._cancel_scale = 1.0
 
-            self.setWindowFlags(
-                Qt.WindowType.ToolTip
-                | Qt.WindowType.FramelessWindowHint
-                | Qt.WindowType.WindowStaysOnTopHint
-                | Qt.WindowType.WindowDoesNotAcceptFocus
-            )
+            # macOS: Tool + WA_MacAlwaysShowToolWindow keeps overlay visible
+            # when the app is inactive. ToolTip hides on macOS app deactivation.
+            # Linux: ToolTip prevents focus stealing on GNOME.
+            if sys.platform == "darwin":
+                self.setWindowFlags(
+                    Qt.WindowType.Tool
+                    | Qt.WindowType.FramelessWindowHint
+                    | Qt.WindowType.WindowStaysOnTopHint
+                    | Qt.WindowType.WindowDoesNotAcceptFocus
+                )
+                self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+            else:
+                self.setWindowFlags(
+                    Qt.WindowType.ToolTip
+                    | Qt.WindowType.FramelessWindowHint
+                    | Qt.WindowType.WindowStaysOnTopHint
+                    | Qt.WindowType.WindowDoesNotAcceptFocus
+                )
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
             self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
             self.setMouseTracking(True)
@@ -206,7 +219,8 @@ def create_overlay(config_file_path):
                     self._pulse_phase = 0.0
                     self._position_on_screen()
                     self.show()
-                    self.raise_()
+                    if sys.platform != "darwin":
+                        self.raise_()
 
             if self._current_state != OverlayState.HIDDEN:
                 self._phase += 0.175

@@ -48,6 +48,7 @@ class Daemon:
     def run(self):
         """Main entry point — blocks until stopped."""
         setup_wayland_env()
+        self._setup_macos_background()
 
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication
@@ -86,6 +87,30 @@ class Daemon:
         self._app.exec()
 
         self._cleanup()
+
+    @staticmethod
+    def _setup_macos_background():
+        """Hide from Dock and prevent focus stealing on macOS."""
+        if sys.platform != "darwin":
+            return
+        try:
+            import ctypes
+            import ctypes.util
+            objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+            objc.objc_getClass.restype = ctypes.c_void_p
+            objc.sel_registerName.restype = ctypes.c_void_p
+            objc.objc_msgSend.restype = ctypes.c_void_p
+            objc.objc_msgSend.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            ns_app = objc.objc_msgSend(
+                objc.objc_getClass(b"NSApplication"),
+                objc.sel_registerName(b"sharedApplication"),
+            )
+            # NSApplicationActivationPolicyAccessory = 1
+            objc.objc_msgSend.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+            objc.objc_msgSend(ns_app, objc.sel_registerName(b"setActivationPolicy:"), 1)
+            log.info("macOS: set activation policy to accessory (no Dock icon)")
+        except Exception as e:
+            log.warning("macOS: failed to set activation policy: %s", e)
 
     def _request_quit(self):
         """Thread-safe: set a flag that the main-thread timer will pick up."""
