@@ -44,7 +44,7 @@ def _runtime_dir() -> Path:
 
 @dataclass
 class ModelConfig:
-    name: str = "whisper-small"
+    name: str = "parakeet-tdt-v3"
     language: str = "auto"
     path: str | None = None
 
@@ -99,7 +99,7 @@ SECTIONS: dict[str, type] = {
 
 # Comments for the generated TOML (section.key -> comment)
 _COMMENTS: dict[str, str] = {
-    "model.name": '"whisper-small" (multilingual) or "moonshine-base" (faster)',
+    "model.name": '"parakeet-tdt-v3" (default) or "whisper-small" (multilingual) or "moonshine-base" (faster)',
     "model.language": '"auto" (whisper only), "en", "uk"',
     "model.path": "custom model path override",
     "behavior.auto_stop": "stop after prolonged silence",

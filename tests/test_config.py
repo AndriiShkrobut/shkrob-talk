@@ -6,7 +6,7 @@ from shkrob_talk.config import Config, load_config, save_default_config, _genera
 
 def test_defaults():
     cfg = load_config(Path("/nonexistent/config.toml"))
-    assert cfg.model.name == "whisper-small"
+    assert cfg.model.name == "parakeet-tdt-v3"
     assert cfg.model.language == "auto"
     assert cfg.behavior.auto_paste is True
     assert cfg.overlay.enabled is True
@@ -41,12 +41,12 @@ def test_save_default():
         save_default_config(path)
         assert path.exists()
         content = path.read_text()
-        assert "whisper-small" in content
+        assert "parakeet-tdt-v3" in content
         assert "auto_paste" in content
 
         # Should be loadable
         cfg = load_config(path)
-        assert cfg.model.name == "whisper-small"
+        assert cfg.model.name == "parakeet-tdt-v3"
 
 
 def test_paths():

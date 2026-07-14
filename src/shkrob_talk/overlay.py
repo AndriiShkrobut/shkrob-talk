@@ -187,19 +187,17 @@ def create_overlay(config_file_path):
             if self._is_over_cancel(event.position()) and self._cancel_callback:
                 self._cancel_callback()
 
-        def mouseMoveEvent(self, event):
-            if self._current_state == OverlayState.HIDDEN:
+        def _update_cancel_hover(self):
+            """Check cursor position for cancel button hover (works on all platforms)."""
+            if self._current_state == OverlayState.HIDDEN or not self.isVisible():
                 return
-            hovered = self._is_over_cancel(event.position())
+            global_pos = QCursor.pos()
+            local_pos = self.mapFromGlobal(global_pos)
+            hovered = self._is_over_cancel(local_pos) and self.rect().contains(local_pos)
             if hovered != self._cancel_hovered:
                 self._cancel_hovered = hovered
                 cursor = Qt.CursorShape.PointingHandCursor if hovered else Qt.CursorShape.ArrowCursor
                 self.setCursor(QCursor(cursor))
-
-        def leaveEvent(self, event):
-            if self._cancel_hovered:
-                self._cancel_hovered = False
-                self.setCursor(QCursor(Qt.CursorShape.ArrowCursor))
 
         # -- Main loop --
 
@@ -225,6 +223,7 @@ def create_overlay(config_file_path):
             if self._current_state != OverlayState.HIDDEN:
                 self._phase += 0.175
                 self._pulse_phase += 0.10
+                self._update_cancel_hover()
                 target = CANCEL_HOVER_SCALE if self._cancel_hovered else 1.0
                 self._cancel_scale += (target - self._cancel_scale) * 0.15
                 self.update()
