@@ -55,6 +55,9 @@ class Daemon:
 
         self._app = QApplication.instance() or QApplication(sys.argv)
 
+        # Re-apply after QApplication — Qt may reset the policy during init
+        self._setup_macos_background()
+
         log.info("Loading STT engine...")
         self._stt = STTEngine(self._config)
         log.info("STT engine ready")
