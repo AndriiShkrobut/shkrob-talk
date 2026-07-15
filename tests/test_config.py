@@ -11,7 +11,7 @@ def test_defaults():
     assert cfg.behavior.auto_paste is True
     assert cfg.overlay.enabled is True
     assert cfg.overlay.opacity == 0.9
-    assert cfg.vad.threshold == 0.5
+    assert cfg.vad.threshold == 0.4
 
 
 def test_load_from_file():

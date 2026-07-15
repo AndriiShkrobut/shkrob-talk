@@ -57,8 +57,8 @@ class AudioConfig:
 
 @dataclass
 class VADConfig:
-    threshold: float = 0.5
-    min_silence_duration: float = 0.5
+    threshold: float = 0.4
+    min_silence_duration: float = 1.0
     min_speech_duration: float = 0.25
     max_speech_duration: float = 30.0
 
